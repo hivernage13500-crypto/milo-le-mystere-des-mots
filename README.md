@@ -26,6 +26,7 @@ Fil rouge de la saison (2 scènes) : en épisode 1, Milo baisse les yeux quand o
 - `videos/` — les 8 épisodes en MP4 (H.264 + AAC).
 - `textes/` — scripts dialogués des épisodes (Markdown), pour lecture vocale ou redécoupage.
 - `affiches/` — image de la série et affiche par épisode.
+- `jeu-3d/` — Ziko et les cristaux, un petit jeu 3D autonome pour PC.
 
 ## Production
 
