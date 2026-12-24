@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ziko et les cristaux</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #070b1a;
+    }
+    #game {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      outline: none;
+    }
+    #hud {
+      position: fixed;
+      z-index: 5;
+      top: 18px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .panel {
+      min-width: 130px;
+      padding: 12px 16px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 16px;
+      background: rgba(7, 11, 26, 0.72);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+      backdrop-filter: blur(10px);
+    }
+    .panel span {
+      display: block;
+      margin-bottom: 4px;
+      color: #a9b4d0;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+    }
+    .panel strong {
+      color: #ffffff;
+      font-size: 24px;
+      font-variant-numeric: tabular-nums;
+    }
+    #time-panel {
+      text-align: right;
+    }
+    #toast {
+      position: fixed;
+      z-index: 8;
+      bottom: 28px;
+      left: 50%;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: #fff3b0;
+      color: #27200a;
+      font-weight: 800;
+      opacity: 0;
+      transform: translate(-50%, 12px);
+      transition: opacity 160ms ease, transform 160ms ease;
+      pointer-events: none;
+    }
+    #toast.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    .overlay {
+      position: fixed;
+      z-index: 10;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(4, 7, 18, 0.68);
+      backdrop-filter: blur(8px);
+    }
+    .overlay.hidden {
+      display: none;
+    }
+    .card {
+      width: min(560px, 100%);
+      padding: 36px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 28px;
+      background: linear-gradient(145deg, rgba(24, 32, 66, 0.96), rgba(10, 15, 38, 0.96));
+      box-shadow: 0 30px 100px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+    .eyebrow {
+      margin: 0 0 10px;
+      color: #8de6d2;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.18em;
+    }
+    h1 {
+      margin: 0;
+      color: #ffffff;
+      font-size: clamp(34px, 7vw, 54px);
+      line-height: 1.05;
+    }
+    #overlay-text {
+      margin: 18px auto;
+      max-width: 440px;
+      color: #c7d0e8;
+      font-size: 17px;
+      line-height: 1.55;
+    }
+    .controls {
+      margin: 24px 0;
+      color: #a9b4d0;
+      font-size: 14px;
+      line-height: 2;
+    }
+    kbd {
+      display: inline-block;
+      min-width: 30px;
+      margin: 0 3px;
+      padding: 2px 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-bottom-width: 3px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      font: inherit;
+      font-weight: 800;
+    }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 15px 34px;
+      background: linear-gradient(135deg, #8de6d2, #65b5ff);
+      color: #07111f;
+      font: inherit;
+      font-size: 17px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 12px 30px rgba(101, 181, 255, 0.25);
+    }
+    button:hover {
+      filter: brightness(1.08);
+    }
+    button:focus-visible {
+      outline: 3px solid #fff3b0;
+      outline-offset: 4px;
+    }
+    @media (max-width: 560px) {
+      .card {
+        padding: 28px 22px;
+      }
+      .panel {
+        min-width: 104px;
+        padding: 10px 12px;
+      }
+      .panel strong {
+        font-size: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="0" aria-label="Jeu 3D Ziko et les cristaux"></canvas>
+  <div id="hud" aria-live="polite">
+    <div class="panel">
+      <span>CRISTAUX</span>
+      <strong id="score">0 / 10</strong>
+    </div>
+    <div class="panel" id="time-panel">
+      <span>TEMPS</span>
+      <strong id="time">60 s</strong>
+    </div>
+  </div>
+  <div id="toast" role="status"></div>
+  <div class="overlay" id="overlay">
+    <div class="card">
+      <p class="eyebrow">ZIKO PRÉSENTE</p>
+      <h1 id="overlay-title">La chasse aux cristaux</h1>
+      <p id="overlay-text">Collecte les 10 cristaux avant la fin du chrono. Ziko te guidera avec ses yeux lumineux !</p>
+      <p class="controls">
+        <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou les flèches pour bouger<br>
+        <kbd>Espace</kbd> pour sauter · <kbd>R</kbd> pour recommencer
+      </p>
+      <button id="start" type="button">Jouer</button>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const canvas = document.getElementById('game');
+      const gl = canvas.getContext('webgl', { antialias: true });
+      const overlay = document.getElementById('overlay');
+      const overlayTitle = document.getElementById('overlay-title');
+      const overlayText = document.getElementById('overlay-text');
+      const startButton = document.getElementById('start');
+      const scoreLabel = document.getElementById('score');
+      const timeLabel = document.getElementById('time');
+      const toast = document.getElementById('toast');
+
+      if (!gl) {
+        overlayTitle.textContent = 'WebGL est nécessaire';
+        overlayText.textContent = 'Activez WebGL ou essayez un navigateur PC récent.';
+        startButton.hidden = true;
+        return;
+      }
+
+      const vertexSource = `
+        attribute vec3 aPosition;
+        attribute vec3 aNormal;
+        uniform mat4 uModel;
+        uniform mat4 uViewProj;
+        varying vec3 vNormal;
+        varying vec3 vWorld;
+        void main() {
+          vec4 world = uModel * vec4(aPosition, 1.0);
+          vWorld = world.xyz;
+          vNormal = (uModel * vec4(aNormal, 0.0)).xyz;
+          gl_Position = uViewProj * world;
+        }
+      `;
+      const fragmentSource = `
+        precision mediump float;
+        varying vec3 vNormal;
+        varying vec3 vWorld;
+        uniform vec3 uColor;
+        uniform vec3 uCamera;
+        uniform float uGlow;
+        void main() {
+          vec3 normal = normalize(vNormal);
+          vec3 lightDirection = normalize(vec3(0.45, 0.85, 0.35));
+          vec3 viewDirection = normalize(uCamera - vWorld);
+          vec3 halfDirection = normalize(lightDirection + viewDirection);
+          float diffuse = max(dot(normal, lightDirection), 0.0);
+          float specular = pow(max(dot(normal, halfDirection), 0.0), 24.0) * 0.22;
+          float distanceToCamera = length(uCamera - vWorld);
+          float fog = smoothstep(20.0, 48.0, distanceToCamera) * 0.55;
+          vec3 lit = uColor * (0.38 + 0.62 * diffuse) + specular;
+          lit = mix(lit, uColor, uGlow);
+          lit = mix(lit, vec3(0.025, 0.035, 0.09), fog);
+          gl_FragColor = vec4(lit, 1.0);
+        }
+      `;
+
+      function makeShader(type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          throw new Error(gl.getShaderInfoLog(shader));
+        }
+        return shader;
+      }
+
+      const program = gl.createProgram();
+      gl.attachShader(program, makeShader(gl.VERTEX_SHADER, vertexSource));
+      gl.attachShader(program, makeShader(gl.FRAGMENT_SHADER, fragmentSource));
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(program));
+      }
+
+      const location = {
+        position: gl.getAttribLocation(program, 'aPosition'),
+        normal: gl.getAttribLocation(program, 'aNormal'),
+        model: gl.getUniformLocation(program, 'uModel'),
+        viewProj: gl.getUniformLocation(program, 'uViewProj'),
+        color: gl.getUniformLocation(program, 'uColor'),
+        camera: gl.getUniformLocation(program, 'uCamera'),
+        glow: gl.getUniformLocation(program, 'uGlow')
+      };
+      gl.enableVertexAttribArray(location.position);
+      gl.enableVertexAttribArray(location.normal);
+
+      function makeMesh(positions, normals, indices) {
+        const mesh = {
+          positions: gl.createBuffer(),
+          normals: gl.createBuffer(),
+          indices: gl.createBuffer(),
+          count: indices.length
+        };
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.positions);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normals);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(normals), gl.STATIC_DRAW);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indices);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+        return mesh;
+      }
+
+      function createCube() {
+        const faces = [
+          { normal: [1, 0, 0], vertices: [[0.5, -0.5, -0.5], [0.5, 0.5, -0.5], [0.5, 0.5, 0.5], [0.5, -0.5, 0.5]] },
+          { normal: [-1, 0, 0], vertices: [[-0.5, -0.5, 0.5], [-0.5, 0.5, 0.5], [-0.5, 0.5, -0.5], [-0.5, -0.5, -0.5]] },
+          { normal: [0, 1, 0], vertices: [[-0.5, 0.5, -0.5], [-0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, -0.5]] },
+          { normal: [0, -1, 0], vertices: [[-0.5, -0.5, 0.5], [-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5]] },
+          { normal: [0, 0, 1], vertices: [[-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0.5, 0.5], [-0.5, 0.5, 0.5]] },
+          { normal: [0, 0, -1], vertices: [[0.5, -0.5, -0.5], [-0.5, -0.5, -0.5], [-0.5, 0.5, -0.5], [0.5, 0.5, -0.5]] }
+        ];
+        const positions = [];
+        const normals = [];
+        const indices = [];
+        faces.forEach((face, faceIndex) => {
+          face.vertices.forEach(vertex => {
+            positions.push(...vertex);
+            normals.push(...face.normal);
+          });
+          const offset = faceIndex * 4;
+          indices.push(offset, offset + 1, offset + 2, offset, offset + 2, offset + 3);
+        });
+        return makeMesh(positions, normals, indices);
+      }
+
+      function subtract(a, b) {
+        return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+      }
+      function cross(a, b) {
+        return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      }
+      function dot(a, b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      }
+      function normalize(vector) {
+        const length = Math.hypot(...vector) || 1;
+        return vector.map(component => component / length);
+      }
+      function negate(vector) {
+        return vector.map(component => -component);
+      }
+
+      function createOctahedron() {
+        const top = [0, 1, 0];
+        const bottom = [0, -1, 0];
+        const ring = [[1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1]];
+        const triangles = [];
+        for (let index = 0; index < 4; index += 1) {
+          const a = ring[index];
+          const b = ring[(index + 1) % 4];
+          triangles.push([top, a, b], [bottom, b, a]);
+        }
+        const positions = [];
+        const normals = [];
+        triangles.forEach(triangle => {
+          const center = triangle.reduce((sum, vertex) => sum.map((value, axis) => value + vertex[axis] / 3), [0, 0, 0]);
+          let normal = normalize(cross(subtract(triangle[1], triangle[0]), subtract(triangle[2], triangle[0])));
+          if (dot(normal, center) < 0) {
+            normal = negate(normal);
+          }
+          triangle.forEach(vertex => {
+            positions.push(...vertex);
+            normals.push(...normal);
+          });
+        });
+        return makeMesh(positions, normals, Array.from({ length: positions.length / 3 }, (_, index) => index));
+      }
+
+      const cube = createCube();
+      const octahedron = createOctahedron();
+
+      function identity() {
+        return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+      }
+      function multiply(a, b) {
+        const result = new Float32Array(16);
+        for (let column = 0; column < 4; column += 1) {
+          for (let row = 0; row < 4; row += 1) {
+            result[column * 4 + row] =
+              a[row] * b[column * 4] +
+              a[4 + row] * b[column * 4 + 1] +
+              a[8 + row] * b[column * 4 + 2] +
+              a[12 + row] * b[column * 4 + 3];
+          }
+        }
+        return result;
+      }
+      function translation(x, y, z) {
+        const result = identity();
+        result[12] = x;
+        result[13] = y;
+        result[14] = z;
+        return result;
+      }
+      function scaling(x, y, z) {
+        const result = identity();
+        result[0] = x;
+        result[5] = y;
+        result[10] = z;
+        return result;
+      }
+      function rotationY(angle) {
+        const cosine = Math.cos(angle);
+        const sine = Math.sin(angle);
+        return new Float32Array([cosine, 0, -sine, 0, 0, 1, 0, 0, sine, 0, cosine, 0, 0, 0, 0, 1]);
+      }
+      function perspective(fieldOfView, aspect, near, far) {
+        const focal = 1 / Math.tan(fieldOfView / 2);
+        return new Float32Array([
+          focal / aspect, 0, 0, 0,
+          0, focal, 0, 0,
+          0, 0, (far + near) / (near - far), -1,
+          0, 0, (2 * far * near) / (near - far), 0
+        ]);
+      }
+      function lookAt(eye, target, up) {
+        const z = normalize(subtract(eye, target));
+        const x = normalize(cross(up, z));
+        const y = cross(z, x);
+        return new Float32Array([
+          x[0], y[0], z[0], 0,
+          x[1], y[1], z[1], 0,
+          x[2], y[2], z[2], 0,
+          -dot(x, eye), -dot(y, eye), -dot(z, eye), 1
+        ]);
+      }
+      function model(x, y, z, scaleX, scaleY, scaleZ, rotation = 0) {
+        let result = translation(x, y, z);
+        if (rotation !== 0) {
+          result = multiply(result, rotationY(rotation));
+        }
+        return multiply(result, scaling(scaleX, scaleY, scaleZ));
+      }
+
+      function rgb(hex) {
+        const value = parseInt(hex.slice(1), 16);
+        return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
+      }
+
+      const colors = {
+        ground: rgb('#2a9d8f'),
+        grid: rgb('#55bfae'),
+        border: rgb('#1d6f73'),
+        trunk: rgb('#8a5a44'),
+        leaves: rgb('#52b788'),
+        rock: rgb('#718096'),
+        robot: rgb('#65b5ff'),
+        robotLight: rgb('#d9f2ff'),
+        robotDark: rgb('#25324f'),
+        eye: rgb('#fff3b0')
+      };
+      const crystalColors = [rgb('#ff8fd8'), rgb('#fff3b0'), rgb('#8de6d2'), rgb('#b8a1ff')];
+      const crystalLayout = [
+        [-8, -8], [0, -9], [8, -7], [-9, 0], [9, 1],
+        [-7, 8], [0, 9], [7, 8], [-3, -3], [4, 3]
+      ];
+      const decorations = [
+        { x: -11, z: -11, kind: 'tree' },
+        { x: 11, z: -11, kind: 'tree' },
+        { x: -11, z: 11, kind: 'tree' },
+        { x: 11, z: 11, kind: 'tree' },
+        { x: -12, z: 3, kind: 'rock', rotation: 0.4 },
+        { x: 12, z: -3, kind: 'rock', rotation: 1.2 },
+        { x: 3, z: -12, kind: 'rock', rotation: 0.8 },
+        { x: -3, z: 12, kind: 'rock', rotation: 2.1 }
+      ];
+
+      const goal = 10;
+      const duration = 60;
+      const player = { x: 0, y: 0, z: 0, angle: 0, verticalSpeed: 0, onGround: true };
+      let state = 'ready';
+      let score = 0;
+      let timeLeft = duration;
+      let elapsed = 0;
+      let walkPhase = 0;
+      let moving = false;
+      let jumpQueued = false;
+      let keys = Object.create(null);
+      let crystals = [];
+      let toastTimer;
+      let audioContext;
+
+      function makeCrystals() {
+        return crystalLayout.map((position, index) => ({
+          x: position[0],
+          z: position[1],
+          phase: index * 0.73,
+          color: crystalColors[index % crystalColors.length],
+          collected: false
+        }));
+      }
+
+      function updateHud() {
+        scoreLabel.textContent = `${score} / ${goal}`;
+        timeLabel.textContent = `${Math.ceil(timeLeft)} s`;
+        timeLabel.style.color = timeLeft <= 10 ? '#ff8fa3' : '#ffffff';
+      }
+
+      function showToast(message) {
+        toast.textContent = message;
+        toast.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('visible'), 900);
+      }
+
+      function tone(frequency, durationSeconds = 0.09) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) {
+          return;
+        }
+        audioContext = audioContext || new AudioContextClass();
+        if (audioContext.state === 'suspended') {
+          audioContext.resume();
+        }
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.06, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + durationSeconds);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start();
+        oscillator.stop(audioContext.currentTime + durationSeconds);
+      }
+
+      function endGame(won) {
+        state = won ? 'won' : 'lost';
+        overlayTitle.textContent = won ? 'Bravo, Ziko !' : 'Temps écoulé';
+        overlayText.textContent = won
+          ? 'Tu as collecté les 10 cristaux. Ziko est très fier de toi !'
+          : `Tu as collecté ${score} cristal${score > 1 ? 's' : ''} sur 10. Tu peux retenter ta chance !`;
+        startButton.textContent = won ? 'Rejouer' : 'Réessayer';
+        overlay.classList.remove('hidden');
+        if (won) {
+          tone(880, 0.25);
+        }
+      }
+
+      function resetGame() {
+        state = 'playing';
+        score = 0;
+        timeLeft = duration;
+        walkPhase = 0;
+        moving = false;
+        jumpQueued = false;
+        keys = Object.create(null);
+        Object.assign(player, { x: 0, y: 0, z: 0, angle: 0, verticalSpeed: 0, onGround: true });
+        crystals = makeCrystals();
+        overlay.classList.add('hidden');
+        updateHud();
+        canvas.focus();
+        tone(520, 0.08);
+      }
+
+      function update(delta) {
+        timeLeft = Math.max(0, timeLeft - delta);
+        if (timeLeft <= 0) {
+          updateHud();
+          endGame(false);
+          return;
+        }
+
+        let directionX = 0;
+        let directionZ = 0;
+        if (keys.KeyW || keys.ArrowUp) directionZ -= 1;
+        if (keys.KeyS || keys.ArrowDown) directionZ += 1;
+        if (keys.KeyA || keys.ArrowLeft) directionX -= 1;
+        if (keys.KeyD || keys.ArrowRight) directionX += 1;
+        const directionLength = Math.hypot(directionX, directionZ);
+        moving = directionLength > 0;
+        if (moving) {
+          directionX /= directionLength;
+          directionZ /= directionLength;
+          const speed = 5.4;
+          player.x += directionX * speed * delta;
+          player.z += directionZ * speed * delta;
+          player.angle = Math.atan2(directionX, directionZ);
+          walkPhase += delta * 12;
+        }
+        player.x = Math.max(-12.5, Math.min(12.5, player.x));
+        player.z = Math.max(-12.5, Math.min(12.5, player.z));
+
+        if (jumpQueued && player.onGround) {
+          player.verticalSpeed = 6.4;
+          player.onGround = false;
+        }
+        jumpQueued = false;
+        player.verticalSpeed -= 16 * delta;
+        player.y += player.verticalSpeed * delta;
+        if (player.y <= 0) {
+          player.y = 0;
+          player.verticalSpeed = 0;
+          player.onGround = true;
+        }
+
+        for (const crystal of crystals) {
+          if (crystal.collected) {
+            continue;
+          }
+          const dx = crystal.x - player.x;
+          const dz = crystal.z - player.z;
+          if (dx * dx + dz * dz < 1.44) {
+            crystal.collected = true;
+            score += 1;
+            tone(660 + score * 35);
+            showToast(`Cristal ${score} / ${goal}`);
+            updateHud();
+            if (score === goal) {
+              endGame(true);
+              return;
+            }
+          }
+        }
+        updateHud();
+      }
+
+      function draw(mesh, matrix, color, glow = 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.positions);
+        gl.vertexAttribPointer(location.position, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normals);
+        gl.vertexAttribPointer(location.normal, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.indices);
+        gl.uniformMatrix4fv(location.model, false, matrix);
+        gl.uniform3fv(location.color, color);
+        gl.uniform1f(location.glow, glow);
+        gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+      }
+
+      function resize() {
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        const width = Math.max(1, Math.floor(canvas.clientWidth * ratio));
+        const height = Math.max(1, Math.floor(canvas.clientHeight * ratio));
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+      }
+
+      function drawRobot() {
+        const bob = moving && player.onGround ? Math.sin(walkPhase) * 0.06 : 0;
+        const robot = multiply(translation(player.x, player.y + bob, player.z), rotationY(player.angle));
+        const part = (x, y, z, scaleX, scaleY, scaleZ, color, glow = 0) => {
+          draw(cube, multiply(robot, model(x, y, z, scaleX, scaleY, scaleZ)), color, glow);
+        };
+        part(-0.28, 0.45, 0, 0.32, 0.7, 0.38, colors.robotDark);
+        part(0.28, 0.45, 0, 0.32, 0.7, 0.38, colors.robotDark);
+        part(-0.78, 1.25, 0, 0.26, 0.9, 0.28, colors.robot);
+        part(0.78, 1.25, 0, 0.26, 0.9, 0.28, colors.robot);
+        part(0, 1.25, 0, 1.1, 1.1, 0.78, colors.robot);
+        part(0, 2.05, 0, 0.92, 0.72, 0.78, colors.robotLight);
+        part(-0.22, 2.1, 0.4, 0.15, 0.15, 0.06, colors.robotDark, 0.25);
+        part(0.22, 2.1, 0.4, 0.15, 0.15, 0.06, colors.robotDark, 0.25);
+        part(-0.22, 2.1, 0.44, 0.07, 0.07, 0.03, colors.eye, 0.85);
+        part(0.22, 2.1, 0.44, 0.07, 0.07, 0.03, colors.eye, 0.85);
+        part(0, 2.55, 0, 0.08, 0.35, 0.08, colors.robotDark);
+        draw(octahedron, multiply(robot, model(0, 2.85, 0, 0.18, 0.25, 0.18, elapsed * 2)), colors.eye, 0.8);
+      }
+
+      function render() {
+        resize();
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.useProgram(program);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+
+        const projection = perspective(Math.PI / 3, canvas.width / canvas.height, 0.1, 100);
+        const camera = [player.x, 10, player.z + 13];
+        const target = [player.x, 1 + player.y * 0.25, player.z];
+        const view = lookAt(camera, target, [0, 1, 0]);
+        gl.uniformMatrix4fv(location.viewProj, false, multiply(projection, view));
+        gl.uniform3fv(location.camera, camera);
+
+        draw(cube, model(0, -0.15, 0, 28, 0.3, 28), colors.ground);
+        for (let position = -12; position <= 12; position += 4) {
+          draw(cube, model(position, 0.011, 0, 0.035, 0.02, 24), colors.grid);
+          draw(cube, model(0, 0.011, position, 24, 0.02, 0.035), colors.grid);
+        }
+        draw(cube, model(0, 0.25, -14, 28, 0.5, 0.4), colors.border);
+        draw(cube, model(0, 0.25, 14, 28, 0.5, 0.4), colors.border);
+        draw(cube, model(-14, 0.25, 0, 0.4, 0.5, 28), colors.border);
+        draw(cube, model(14, 0.25, 0, 0.4, 0.5, 28), colors.border);
+
+        decorations.forEach(item => {
+          if (item.kind === 'tree') {
+            draw(cube, model(item.x, 0.8, item.z, 0.45, 1.6, 0.45), colors.trunk);
+            draw(octahedron, model(item.x, 2.4, item.z, 1.15, 1.5, 1.15, elapsed * 0.15), colors.leaves);
+          } else {
+            draw(cube, model(item.x, 0.45, item.z, 1.4, 0.9, 1.1, item.rotation), colors.rock);
+          }
+        });
+
+        crystals.forEach(crystal => {
+          if (crystal.collected) {
+            return;
+          }
+          const height = 1.15 + Math.sin(elapsed * 2.4 + crystal.phase) * 0.22;
+          draw(octahedron, model(crystal.x, height, crystal.z, 0.48, 0.78, 0.48, elapsed * 2 + crystal.phase), crystal.color, 0.38);
+        });
+        drawRobot();
+      }
+
+      startButton.addEventListener('click', resetGame);
+      canvas.addEventListener('click', () => canvas.focus());
+      window.addEventListener('keydown', event => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) {
+          event.preventDefault();
+        }
+        keys[event.code] = true;
+        if (event.code === 'Space' && !event.repeat && state === 'playing') {
+          jumpQueued = true;
+        }
+        if (event.code === 'KeyR' && state !== 'ready') {
+          resetGame();
+        }
+      });
+      window.addEventListener('keyup', event => {
+        keys[event.code] = false;
+      });
+      window.addEventListener('blur', () => {
+        keys = Object.create(null);
+      });
+
+      crystals = makeCrystals();
+      updateHud();
+      gl.clearColor(0.025, 0.035, 0.09, 1);
+      let previousTime = performance.now();
+      function frame(now) {
+        const delta = Math.min((now - previousTime) / 1000, 0.05);
+        previousTime = now;
+        elapsed += delta;
+        if (state === 'playing') {
+          update(delta);
+        }
+        render();
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
